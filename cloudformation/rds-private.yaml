@@ -1,0 +1,148 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  CloudFormation Template - RDS instance in Private Subnets (VPC, SG, SubnetGroup)
+
+Parameters:
+  VpcCIDR:
+    Type: String
+    Default: 10.20.0.0/16
+    Description: CIDR range for the new VPC
+
+  PrivateSubnet1CIDR:
+    Type: String
+    Default: 10.20.1.0/24
+    Description: CIDR range for private subnet 1
+
+  PrivateSubnet2CIDR:
+    Type: String
+    Default: 10.20.2.0/24
+    Description: CIDR range for private subnet 2
+
+  DBUsername:
+    Type: String
+    Default: admin
+    Description: Master username for the RDS instance
+
+  DBPassword:
+    Type: String
+    NoEcho: true
+    Description: Master password for the RDS instance
+
+  DBAllocatedStorage:
+    Type: Number
+    Default: 20
+    Description: The size of the database (GB)
+
+  DBInstanceClass:
+    Type: String
+    Default: db.t3.micro
+    Description: The instance type of the RDS instance
+
+  DBEngine:
+    Type: String
+    Default: mysql
+    AllowedValues:
+      - mysql
+      - postgres
+    Description: The database engine to use
+
+Resources:
+  RDSVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCIDR
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: rds-private-vpc
+
+  PrivateSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref RDSVpc
+      CidrBlock: !Ref PrivateSubnet1CIDR
+      AvailabilityZone: !Select [0, !GetAZs '']
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: rds-private-subnet-1
+
+  PrivateSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref RDSVpc
+      CidrBlock: !Ref PrivateSubnet2CIDR
+      AvailabilityZone: !Select [1, !GetAZs '']
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: rds-private-subnet-2
+
+  RDSSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Security group for private RDS
+      VpcId: !Ref RDSVpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          CidrIp: 10.0.0.0/16  # Ubah sesuai CIDR EKS
+      Tags:
+        - Key: Name
+          Value: rds-private-sg
+
+  RDSSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private subnets for RDS
+      SubnetIds:
+        - !Ref PrivateSubnet1
+        - !Ref PrivateSubnet2
+      DBSubnetGroupName: !Sub "${AWS::StackName}-subnet-group"
+
+  RDSInstance:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBName: myappdb
+      DBInstanceIdentifier: !Sub "${AWS::StackName}-db"
+      Engine: !Ref DBEngine
+      MasterUsername: !Ref DBUsername
+      MasterUserPassword: !Ref DBPassword
+      DBSubnetGroupName: !Ref RDSSubnetGroup
+      VPCSecurityGroups:
+        - !Ref RDSSecurityGroup
+      AllocatedStorage: !Ref DBAllocatedStorage
+      DBInstanceClass: !Ref DBInstanceClass
+      MultiAZ: false
+      PubliclyAccessible: false
+      StorageEncrypted: true
+      BackupRetentionPeriod: 3
+      DeletionProtection: false
+      Tags:
+        - Key: Name
+          Value: private-rds-instance
+
+Outputs:
+  VpcId:
+    Description: VPC ID
+    Value: !Ref RDSVpc
+    Export:
+      Name: !Sub "${AWS::StackName}-VpcId"
+
+  RDSSecurityGroupId:
+    Description: Security Group ID for RDS
+    Value: !Ref RDSSecurityGroup
+    Export:
+      Name: !Sub "${AWS::StackName}-RDSSG"
+
+  RDSSubnetGroupName:
+    Description: RDS Subnet Group Name
+    Value: !Ref RDSSubnetGroup
+    Export:
+      Name: !Sub "${AWS::StackName}-SubnetGroup"
+
+  RDSInstanceEndpoint:
+    Description: RDS endpoint
+    Value: !GetAtt RDSInstance.Endpoint.Address

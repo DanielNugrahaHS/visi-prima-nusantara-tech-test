@@ -1,0 +1,14 @@
+image:
+  repository: <account-id>.dkr.ecr.ap-southeast-1.amazonaws.com/mock-app
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+env:
+  DB_HOST: "RDS_ENDPOINT"
+  DB_USER: "user"
+  DB_PASS: "Pass"
+  DB_NAME: "db_app"
