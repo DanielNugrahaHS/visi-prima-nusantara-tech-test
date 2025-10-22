@@ -5,14 +5,29 @@ Langkah pertama adalah membuat infrastruktur dasar menggunakan AWS CloudFormatio
 - EC2 Instance untuk runner atau testing
 - IAM Role dan Policy untuk akses ke S3, ECR, dan CloudWatch
 
-### Deploy Stack
+### Deploy Stack CloudFormation
 ```bash
-aws cloudformation deploy   --template-file infra/template.yaml   --stack-name devops-assessment-stack   --capabilities CAPABILITY_NAMED_IAM
+aws cloudformation deploy \
+  --template-file cloudformation/eks-iam.yaml \
+  --stack-name eks-iam-roles \
+  --capabilities CAPABILITY_NAMED_IAM
 ```
 
-### Verifikasi Resource
 ```bash
-aws cloudformation describe-stacks --stack-name devops-assessment-stack
+aws cloudformation deploy \
+  --template-file cloudformation/rds-private.yaml \
+  --stack-name rds-private \
+  --parameter-overrides DBPassword='YourStrongPassword123!' \
+  --capabilities CAPABILITY_NAMED_IAM
+
+```
+
+### Deploy Stach Terrafrom
+```bash
+cd terraform/envs/staging
+terraform init
+terraform plan
+terraform apply
 ```
 ---
 
